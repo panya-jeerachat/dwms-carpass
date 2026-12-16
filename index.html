@@ -19,7 +19,7 @@ const CONFIG = {
   SHEET_ID   : '1b0ntK5w5UWQJEerzGUuN6j8utPCqxiNkDJmcsvK-Gmg',
   GID        : '0',
   /* ★ ความปลอดภัยข้อมูล (PDPA): ดึงเฉพาะคอลัมน์ข้อมูลระดับ 1 (จุดติดตั้ง + รายการอุปกรณ์) เท่านั้น
-     A–O ข้อมูลหลัก · P รหัส · Q หมายเหตุ · R วันที่ตรวจสอบล่าสุด (แนะนำให้เพิ่มหัวคอลัมน์)
+     A–O ข้อมูลหลัก · P รหัส · Q หมายเหตุ (R: ถ้ามีหัวคอลัมน์ที่มีคำว่า “ตรวจสอบ” จะแสดงวันที่ตรวจให้อัตโนมัติ ไม่บังคับ)
      ระบบลองชุดแรกก่อน ถ้าชีตยังไม่มีคอลัมน์นั้น จะถอยไปชุดถัดไปอัตโนมัติ
      ข้อมูลทะเบียนรถ รายชื่อผู้ถือบัตร RFID ประวัติเข้า-ออก ภาพจากกล้อง IP/รหัสผ่าน จะไม่ถูกดึงมาที่เบราว์เซอร์เลย */
   COLUMN_SETS : ['A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R','A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q','A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P','A,B,C,D,E,F,G,H,I,J,K,L,M,N,O'],
@@ -531,7 +531,7 @@ footer b{color:var(--ink);font-weight:500} footer a{color:var(--blue);text-decor
       <div class="pbox pub"><h4><i class="bi bi-eye-fill" style="color:#0b8f52"></i>ข้อมูลระดับ 1 — เปิดเผยในหน้านี้</h4><ul>
         <li><i class="bi bi-check-circle-fill"></i>จุดติดตั้ง: อาคาร ตำแหน่ง ทิศทางช่องทาง (เข้า/ออก) และวันที่ติดตั้ง</li>
         <li><i class="bi bi-check-circle-fill"></i>รายการอุปกรณ์: รหัสช่องทาง ระบบ/ยี่ห้อ ชุดอุปกรณ์ (กล้อง LPR · RFID · ไม้กั้น · ลูป · ชุดควบคุม) และหน่วยงานที่รับผิดชอบ</li>
-        <li><i class="bi bi-check-circle-fill"></i>สถานะความพร้อม (ปกติ / ชำรุด / รอซ่อม) หมายเหตุทางเทคนิค และวันที่ตรวจสอบล่าสุด</li>
+        <li><i class="bi bi-check-circle-fill"></i>สถานะความพร้อม (ปกติ / ชำรุด / รอซ่อม) และหมายเหตุทางเทคนิค</li>
         <li><i class="bi bi-check-circle-fill"></i>สรุปจำนวนเชิงสถิติ เพื่อการบริหารและวางแผน</li></ul></div>
       <div class="pbox hid"><h4><i class="bi bi-eye-slash-fill" style="color:#d12c20"></i>ข้อมูลที่ไม่เปิดเผย — ไม่ดึงและไม่แสดงผล</h4><ul>
         <li><i class="bi bi-x-circle-fill"></i>หมายเลขทะเบียนรถ ภาพถ่ายรถ/ผู้ขับขี่ และประวัติการเข้า-ออก (Log)</li>
@@ -587,8 +587,7 @@ const SCHEMA=[
   {col:'N',name:'สถานะ',need:'จำเป็น',vals:'ปกติ · ชำรุด · รอซ่อม',ex:'ปกติ'},
   {col:'O',name:'รายละเอียด',need:'จำเป็น',vals:'ระบบ/ยี่ห้อ + ทิศทาง: ทางเข้า · ทางออก · ทางเข้า-ออก',ex:'HIP ทางเข้า'},
   {col:'P',name:'รหัส',need:'จำเป็น',vals:'อาคาร-CARลำดับจุด-ลำดับช่องทาง ไม่ซ้ำกัน',ex:'EN1-CAR01-01'},
-  {col:'Q',name:'หมายเหตุ',need:'ไม่บังคับ',vals:'อาการเสีย/การแก้ไข เช่น “ไม้กั้นค้าง แจ้งช่างแล้ว” (ห้ามใส่ทะเบียนรถหรือชื่อบุคคล)',ex:'เปลี่ยนแขนไม้กั้น 10/12/2026'},
-  {col:'R',name:'วันที่ตรวจสอบล่าสุด',need:'แนะนำ (เพิ่มใหม่)',vals:'วันที่ตรวจความพร้อมประจำวันล่าสุด — อัปเดตทุกวันพร้อมคอลัมน์สถานะ',ex:'16/12/2026'}
+  {col:'Q',name:'หมายเหตุ',need:'ไม่บังคับ',vals:'อาการเสีย/การแก้ไข เช่น “ไม้กั้นค้าง แจ้งช่างแล้ว” (ห้ามใส่ทะเบียนรถหรือชื่อบุคคล)',ex:'เปลี่ยนแขนไม้กั้น 10/12/2026'}
 ];
 
 /* HELPERS */
@@ -1159,7 +1158,7 @@ function renderDaily(){
     <div style="position:relative;z-index:1"><h4>สถานะระบบวันนี้</h4><div class="big">${x.lv.t}</div>
     <small><i class="bi bi-check-circle-fill"></i> พร้อมใช้งาน ${fmt(x.ok)} จาก ${fmt(x.total)} ช่องทาง</small>
     <small><i class="bi bi-exclamation-octagon-fill"></i> ชำรุด/รอซ่อม ${fmt(x.bad)} ช่องทาง${x.na?` · ไม่ระบุ ${fmt(x.na)}`:''}</small>
-    <small><i class="bi bi-clipboard2-check-fill"></i> ${x.chkT==null?'ยังไม่มีคอลัมน์ “วันที่ตรวจสอบล่าสุด”':`ตรวจแล้ววันนี้ ${fmt(x.chkT)} จาก ${fmt(x.total)} ช่องทาง`}</small>
+    ${x.chkT==null?'':`<small><i class="bi bi-clipboard2-check-fill"></i> ตรวจแล้ววันนี้ ${fmt(x.chkT)} จาก ${fmt(x.total)} ช่องทาง</small>`}
     <span class="tg">เป้าหมาย ≥ ${CONFIG.READY_TARGET}% ${x.p>=CONFIG.READY_TARGET?'· ผ่าน ✓':'· ยังไม่ผ่าน'}</span></div></div>`;
   const act=S.blds.filter(b=>S.recs.some(r=>r.b===b&&r.n>0));
   $('#rtab').innerHTML=act.map(b=>{const R=recsOf(b),n=sum(R,'n'),ok=sum(R.filter(r=>r.stc==='ok'),'n'),bad=sum(R.filter(isBad),'n'),p=r1(pct(ok,n)),c=p>=CONFIG.READY_TARGET?'#12b76a':p>=80?'#f5a524':'#f04438';
@@ -1426,8 +1425,7 @@ function renderExec(){
     if(mis.length)I.push({lvl:'mid',ic:'bi-signpost-split',t:`รหัสไม่ตรงกับอาคาร ${mis.length} แถว`,ev:cap(mis,r=>`แถว ${r.row}: <b>${esc(r.devId)}</b> แต่ระบุอาคาร ${esc(r.b)}`),ac:'ตรวจสอบว่าช่องทางอยู่อาคารใด แล้วแก้คอลัมน์อาคาร (B) หรือรหัส (P) ให้ตรงกัน',go:()=>recPopup(mis[0].id)});
     if(!noId.length&&!dup.length&&!mis.length)I.push({lvl:'good',ic:'bi-upc-scan',t:`รหัสช่องทางครบถ้วนและถูกต้อง ${R.length} แถว`,ev:R.slice(0,24).map(r=>`<b>${esc(r.devId)}</b>`).join(' · ')+(R.length>24?` … และอีก ${fmt(R.length-24)} รายการ`:''),ac:'ติดฉลากรหัสที่ตู้ไม้กั้น/เสากล้อง และใช้รหัสอ้างอิงทุกครั้งเมื่อแจ้งซ่อมหรือตรวจนับครุภัณฑ์',go:()=>{S.sort={k:'devId',dir:1};renderData();$('#dataSec').scrollIntoView({behavior:'smooth'});}});
   }
-  if(!hasChk())I.push({lvl:'mid',ic:'bi-calendar2-x',t:'ยังไม่มีการบันทึกวันที่ตรวจสอบประจำวัน',ev:'ไม่สามารถยืนยันได้ว่าสถานะ “ปกติ” เป็นข้อมูลของวันนี้',ac:'เพิ่มคอลัมน์ R “วันที่ตรวจสอบล่าสุด” และอัปเดตทุกเช้าพร้อมคอลัมน์สถานะ ระบบจะแสดงช่องทางที่ค้างตรวจอัตโนมัติ',go:()=>stdPopup()});
-  else{const od=R.filter(r=>!r.chk||chkAge(r)>0);if(od.length)I.push({lvl:'mid',ic:'bi-calendar2-x',t:`ยังไม่ตรวจสอบวันนี้ ${fmt(sum(od,'n'))} ช่องทาง`,ev:cap(od,r=>`<b>${esc(r.b)}</b> ${esc(r.loc)} — ${esc(chkTxt(r))}`),ac:'ทดสอบกล้องอ่านป้าย เครื่องอ่าน RFID ไม้กั้น และลูป แล้วอัปเดตชีต',go:()=>recPopup(od[0].id)});}
+  if(hasChk()){const od=R.filter(r=>!r.chk||chkAge(r)>0);if(od.length)I.push({lvl:'mid',ic:'bi-calendar2-x',t:`ยังไม่ตรวจสอบวันนี้ ${fmt(sum(od,'n'))} ช่องทาง`,ev:cap(od,r=>`<b>${esc(r.b)}</b> ${esc(r.loc)} — ${esc(chkTxt(r))}`),ac:'ทดสอบกล้องอ่านป้าย เครื่องอ่าน RFID ไม้กั้น และลูป แล้วอัปเดตชีต',go:()=>recPopup(od[0].id)});}
   I.push({lvl:'info',ic:'bi-shield-lock-fill',t:'ข้อมูลทะเบียนรถเป็นข้อมูลส่วนบุคคล (PDPA)',ev:`ทุกช่องทาง (${total}) มีการบันทึกภาพและป้ายทะเบียน · แดชบอร์ดนี้ไม่ดึงข้อมูลดังกล่าว`,ac:'ติดป้ายแจ้ง “พื้นที่นี้มีการบันทึกภาพและอ่านป้ายทะเบียนรถ” ที่ทุกจุด กำหนดระยะเวลาเก็บข้อมูล และจำกัดสิทธิ์ผู้เข้าถึงระบบ',go:()=>$('#privSec').scrollIntoView({behavior:'smooth'})});
   if(!bad.length)I.push({lvl:'good',ic:'bi-patch-check-fill',t:'ทุกช่องทางพร้อมใช้งาน',ev:`ปกติ ${ok} จาก ${total} ช่องทาง`,ac:'ทำความสะอาดเลนส์กล้อง ตรวจแขนไม้กั้น และสำรองฐานข้อมูลสิทธิ์อย่างสม่ำเสมอ',go:()=>kpiPopup('ok')});
   const ord={high:0,mid:1,info:2,good:3};I.sort((a,b)=>ord[a.lvl]-ord[b.lvl]);
@@ -1447,9 +1445,9 @@ function renderExec(){
 function stdPopup(){
   modal({icon:'<i class="bi bi-clipboard2-check-fill"></i>',color:gradOf('#7b3fe4'),title:'มาตรฐานการกรอกข้อมูล (ระดับ 1)',sub:'1 แถว = 1 ช่องทาง (Lane) ของระบบอ่านป้ายทะเบียน & RFID',
     body:`<div class="tw" style="max-height:none"><table class="std"><thead><tr><th>คอลัมน์</th><th>หัวคอลัมน์</th><th>ความจำเป็น</th><th>ค่าที่กรอก</th><th>ตัวอย่าง</th></tr></thead><tbody>${SCHEMA.map(x=>`<tr><td><b>${x.col}</b></td><td>${esc(x.name)}</td><td>${x.need}</td><td>${esc(x.vals)}</td><td>${esc(x.ex)}</td></tr>`).join('')}</tbody></table></div>
-      <div class="pnote"><b><i class="bi bi-calendar2-check"></i> ขั้นตอนตรวจความพร้อมประจำวัน (แนะนำ ทุกเช้าก่อน 07:30 น. ก่อนช่วงรถเข้าหนาแน่น):</b> ${CHECKLIST.map((c,i)=>`${'①②③④⑤⑥'[i]} ${esc(c)}`).join(' ')} → อัปเดตคอลัมน์ N (สถานะ) Q (หมายเหตุ ถ้ามี) และ R (วันที่ตรวจสอบล่าสุด) แดชบอร์ดจะอัปเดตภายใน ${CONFIG.REFRESH_MIN} นาที</div>
+      <div class="pnote"><b><i class="bi bi-calendar2-check"></i> ขั้นตอนตรวจความพร้อมประจำวัน (แนะนำ ทุกเช้าก่อน 07:30 น. ก่อนช่วงรถเข้าหนาแน่น):</b> ${CHECKLIST.map((c,i)=>`${'①②③④⑤⑥'[i]} ${esc(c)}`).join(' ')} → อัปเดตคอลัมน์ N (สถานะ) และ Q (หมายเหตุ ถ้ามี) แดชบอร์ดจะอัปเดตภายใน ${CONFIG.REFRESH_MIN} นาที</div>
       <div class="pnote" style="border-color:#fbd3cf;background:#fff6f5;color:#8a2a20"><b><i class="bi bi-exclamation-triangle-fill"></i> ห้ามบันทึกในชีตนี้:</b> หมายเลขทะเบียนรถ รายชื่อ/รหัสบัตร RFID ของผู้ใช้ ประวัติเข้า-ออก IP Address รหัสผ่านอุปกรณ์/ซอฟต์แวร์ — ให้เก็บในระบบที่จำกัดสิทธิ์ เพราะชีตนี้เปิดอ่านได้ทุกคนที่มีลิงก์</div>`,
-    foot:'<span class="muted">ตั้ง Dropdown ที่คอลัมน์ N (ปกติ/ชำรุด/รอซ่อม): เมนู ข้อมูล › การตรวจสอบข้อมูล · หากเพิ่มคอลัมน์ R ระบบจะดึงมาแสดงอัตโนมัติ</span>'});
+    foot:'<span class="muted">ตั้ง Dropdown ที่คอลัมน์ N (ปกติ/ชำรุด/รอซ่อม): เมนู ข้อมูล › การตรวจสอบข้อมูล</span>'});
 }
 $('#btnStd').onclick=stdPopup;$('#lvlChip').onclick=()=>$('#privSec').scrollIntoView({behavior:'smooth'});
 
