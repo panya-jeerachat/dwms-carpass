@@ -50,6 +50,11 @@ const CONFIG = {
     {k:'loop', t:'ลูปตรวจจับรถ (Loop Detector)', d:'ตรวจจับรถ สั่งกล้อง/RFID อ่าน และป้องกันไม้กั้นลงทับรถ'},
     {k:'ctrl', t:'ชุดควบคุม (Controller) + ซอฟต์แวร์', d:'ประมวลผลสิทธิ์ เชื่อมฐานข้อมูล บันทึกเข้า-ออก'}
   ],
+  /* บันทึกผลตรวจความพร้อมโครงสร้างพื้นฐาน 9 ด้าน (ใช้เฉพาะคอลัมน์ที่เกี่ยวกับไม้กั้น)
+     A วันที่ · H ไม้กั้นเปิด/ปิด มีปัญหา · J ระบบกระแสไฟฟ้า · L หมายเหตุ · O พบปัญหาจากการตรวจเช้า · P แก้ไขเสร็จก่อน 8:30น. · U ระยะเวลาดำเนินการ (นาที) · W เวลาตรวจพบ
+     ระบบตรวจหัวคอลัมน์ทุกครั้ง ถ้าคอลัมน์ถูกย้าย จะค้นหาจากชื่อหัวคอลัมน์แทนโดยอัตโนมัติ (ไม่ใช้ตำแหน่งผิด) */
+  SURVEY : { SHEET_ID:'1N2A8-U3ynhY1tBnuJAAGGdTwSclEePQX_f84suEw5_k', GID:'0', COLS:'A,H,J,L,O,P,U,W',
+             NAME:'บันทึกผลตรวจความพร้อมโครงสร้างพื้นฐาน 9 ด้าน' },
   CONTACT : { name:'นายปัญญา จีระฉัตร', position:'นักวิชาการโสตทัศนศึกษา', tel:'087-235-9848', email:'panya.j@msu.ac.th' }
 };
 /* ข้อมูลสำรอง (ใช้เมื่อเชื่อมต่อ Google Sheets ไม่ได้และยังไม่มีข้อมูลที่บันทึกไว้) — ข้อมูล ณ 16 ธ.ค. 2569 */
@@ -58,7 +63,7 @@ const SNAPSHOT = {
   R:[['Date(2026,4,18)','EN1','หน้าอาคาร EN1 ทางเข้า',1,1,1,0,0,0,0,0,0,0,'ปกติ','HIP ทางเข้า','EN1-CAR01-01',''],
      ['Date(2026,4,18)','EN1','หน้าอาคาร EN1 ทางออก',1,1,1,0,0,0,0,0,0,0,'ปกติ','HIP ทางออก','EN1-CAR01-02','']]
 };
-function fetchSheet(cols){
+function fetchSheet(cols,src=CONFIG){
   return new Promise((ok,fail)=>{
     const cb='__gv'+Date.now()+Math.floor(Math.random()*1e4), s=document.createElement('script');
     const t=setTimeout(()=>{done();fail(new Error('หมดเวลาการเชื่อมต่อ'))},20000);
@@ -67,7 +72,7 @@ function fetchSheet(cols){
       const e=new Error((r&&r.errors&&r.errors[0]&&(r.errors[0].detailed_message||r.errors[0].message))||'อ่านข้อมูลไม่สำเร็จ');e.gviz=true;fail(e);};
     s.onerror=()=>{done();fail(new Error('เชื่อมต่อเครือข่ายไม่สำเร็จ'))};
     const tq=encodeURIComponent('select '+cols);
-    s.src=`https://docs.google.com/spreadsheets/d/${CONFIG.SHEET_ID}/gviz/tq?gid=${CONFIG.GID}&headers=1&tq=${tq}&tqx=responseHandler:${cb}&_=${Date.now()}`;
+    s.src=`https://docs.google.com/spreadsheets/d/${src.SHEET_ID}/gviz/tq?gid=${src.GID}&headers=1&tq=${tq}&tqx=responseHandler:${cb}&_=${Date.now()}`;
     document.head.appendChild(s);
   });
 }
@@ -75,6 +80,9 @@ function fetchSheet(cols){
 let colIdx=0;
 function getSheet(i=colIdx){return fetchSheet(CONFIG.COLUMN_SETS[i]).then(r=>{colIdx=i;return r;},e=>e.gviz&&i+1<CONFIG.COLUMN_SETS.length?getSheet(i+1):Promise.reject(e));}
 window.__prefetch=getSheet();window.__prefetch.catch(()=>{});
+/* บันทึกตรวจ 9 ด้าน: ดึงพร้อมกันแบบขนาน ไม่รอกัน · ถ้าคอลัมน์ไม่มี (ชีตเปลี่ยนโครงสร้าง) ถอยไปอ่านทั้งชีตแล้วจับคู่จากหัวคอลัมน์ */
+const getSurvey=()=>fetchSheet(CONFIG.SURVEY.COLS,CONFIG.SURVEY).then(r=>(r.__strict=true,r),e=>e.gviz?fetchSheet('*',CONFIG.SURVEY):Promise.reject(e));
+window.__svPrefetch=getSurvey();window.__svPrefetch.catch(()=>{});
 </script>
 <style>
 :root{
@@ -176,6 +184,12 @@ main.wrap{flex:1}
 #trendSum{display:flex;gap:6px;flex-wrap:wrap;font-size:12px}#trendSum span{background:#f1f4fa;border-radius:999px;padding:2px 9px;color:#3a4366}#trendSum span b{font-size:12px}
 .tlg{display:flex;gap:4px 12px;flex-wrap:wrap;font-size:11.5px;color:var(--muted);margin-top:6px}.tlg>span{display:inline-flex;align-items:center;gap:5px}.tlg em{font-style:normal}.tlg em b{font-weight:400}
 .tlg i{width:12px;height:10px;border-radius:3px;display:inline-block}.tlg i.dash{height:0;border-top:2px dashed #f04438;border-radius:0;width:16px}
+.g8{background:linear-gradient(135deg,#0e7490,#14b8a6)}
+.trend .th small.src{color:var(--muted);font-size:11.5px;font-weight:400}
+.s30{margin-top:8px}.s30 .sh{display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted);margin-bottom:4px}
+.s30 .sq{display:grid;grid-template-columns:repeat(30,1fr);gap:3px}.s30 .sq i{height:20px;border-radius:4px;background:#12b76a;cursor:pointer;display:block}
+.s30 .sq i.b{background:#f04438}.s30 .sq i.t{outline:2px solid #16203a;outline-offset:1px}.s30 .sq i.e{background:#eef1f7}
+.svt td,.svt th{font-size:13px}
 .sboard{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:10px;margin-top:14px}
 .sb{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-left:5px solid var(--sc);border-radius:12px;padding:8px 12px;background:#fff;cursor:pointer;transition:.15s}
 .sb:hover{background:#f6f8ff;transform:translateY(-2px)}
@@ -480,9 +494,11 @@ footer b{color:var(--ink);font-weight:500} footer a{color:var(--blue);text-decor
     <div class="daily">
       <div id="rdy"></div>
       <div class="rwrap"><table class="rtab"><thead><tr><th>อาคาร</th><th>ช่องทาง</th><th>ปกติ</th><th>ชำรุด/รอซ่อม</th><th style="width:38%">ความพร้อม</th></tr></thead><tbody id="rtab"></tbody></table></div>
-      <div class="trend"><div class="th"><b><i class="bi bi-bar-chart-line-fill" style="color:var(--teal)"></i> ความพร้อมรายวัน 7 วันล่าสุด</b><span id="trendSum"></span></div>
-        <div class="cb" style="height:200px"><canvas id="cDaily"></canvas></div>
-        <div class="tlg"><span><i style="background:#12b76a"></i><em>ผ่านเป้าหมาย (≥ <b class="tgt"></b>%)</em></span><span><i style="background:#f5a524"></i>80% – ต่ำกว่าเป้า</span><span><i style="background:#f04438"></i>ต่ำกว่า 80%</span><span><i class="dash"></i><em>เส้นเป้าหมาย <b class="tgt"></b>%</em></span><span><i style="background:#eef1f7;border:1px dashed #c9d0dc"></i>ไม่มีข้อมูล</span></div></div>
+      <div class="trend"><div class="th"><b><i class="bi bi-bar-chart-line-fill" style="color:var(--teal)"></i> ความพร้อมไม้กั้นเปิด/ปิด รายเดือน</b><small class="src">ที่มา: บันทึกผลตรวจความพร้อม 9 ด้าน</small></div>
+        <div id="trendSum" style="margin-bottom:6px"></div><div id="trendMsg"></div>
+        <div id="trendWrap"><div class="cb" style="height:180px"><canvas id="cDaily"></canvas></div>
+        <div class="s30"><div class="sh"><span>30 วันตรวจล่าสุด</span><span id="s30r"></span></div><div class="sq" id="s30"></div></div>
+        <div class="tlg"><span><i style="background:#12b76a"></i><em>ผ่านเป้าหมาย (≥ <b class="tgt"></b>%) / วันตรวจปกติ</em></span><span><i style="background:#f5a524"></i>80% – ต่ำกว่าเป้า</span><span><i style="background:#f04438"></i><em>ต่ำกว่า 80% / วันที่ไม้กั้นมีปัญหา</em></span><span><i class="dash"></i><em>เส้นเป้าหมาย <b class="tgt"></b>%</em></span></div></div></div>
     </div>
     <div class="sboard" id="sboard"></div>
   </section>
@@ -538,6 +554,7 @@ footer b{color:var(--ink);font-weight:500} footer a{color:var(--blue);text-decor
         <li><i class="bi bi-check-circle-fill"></i>จุดติดตั้ง: อาคาร ตำแหน่ง ทิศทางช่องทาง (เข้า/ออก) และวันที่ติดตั้ง</li>
         <li><i class="bi bi-check-circle-fill"></i>รายการอุปกรณ์: รหัสช่องทาง ระบบ/ยี่ห้อ ชุดอุปกรณ์ (กล้อง LPR · RFID · ไม้กั้น · ลูป · ชุดควบคุม) และหน่วยงานที่รับผิดชอบ</li>
         <li><i class="bi bi-check-circle-fill"></i>สถานะความพร้อม (ปกติ / ชำรุด / รอซ่อม) และหมายเหตุทางเทคนิค</li>
+        <li><i class="bi bi-check-circle-fill"></i>ผลตรวจไม้กั้นรายวันจากบันทึกตรวจความพร้อม 9 ด้าน: วันที่ พบ/ไม่พบปัญหา ระบบไฟฟ้า เวลาตรวจพบ ระยะเวลาดำเนินการ และหมายเหตุเฉพาะวันที่ไม้กั้นมีปัญหา</li>
         <li><i class="bi bi-check-circle-fill"></i>สรุปจำนวนเชิงสถิติ เพื่อการบริหารและวางแผน</li></ul></div>
       <div class="pbox hid"><h4><i class="bi bi-eye-slash-fill" style="color:#d12c20"></i>ข้อมูลที่ไม่เปิดเผย — ไม่ดึงและไม่แสดงผล</h4><ul>
         <li><i class="bi bi-x-circle-fill"></i>หมายเลขทะเบียนรถ ภาพถ่ายรถ/ผู้ขับขี่ และประวัติการเข้า-ออก (Log)</li>
@@ -857,13 +874,15 @@ const unpack=s=>{const P=JSON.parse(s);P.recs.forEach(r=>{r.date=r.date?new Date
 function snapshotResp(){return {table:{cols:SNAPSHOT.H.map(l=>({label:l})),rows:SNAPSHOT.R.map(r=>({c:r.map(v=>({v,f:typeof v==='string'&&/^Date/.test(v)?null:v}))}))}};}
 const LS={get(k,d){try{return JSON.parse(localStorage.getItem(k)||'null')??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 
-const CACHE_KEY='lpr_cache_v1', DAILY_KEY='lpr_daily';
+const CACHE_KEY='lpr_cache_v1', SV_CACHE='lpr_sv_v1';
 let first=true,countdown=CONFIG.REFRESH_MIN*60,loading=false,live=false;
 function hideLoader(){const l=$('#loader');if(!l||l.classList.contains('hide'))return;l.classList.add('hide');setTimeout(()=>l.remove(),500);}
 async function load(){
   if(loading)return;loading=true;countdown=CONFIG.REFRESH_MIN*60;
   $('#btnRefresh').classList.add('spin');
   let early=null;
+  const svJob=loadSurvey();                      /* ดึงบันทึกตรวจ 9 ด้านคู่ขนาน ไม่บล็อกการแสดงทะเบียน */
+  if(first&&!S.sv){const c=LS.get(SV_CACHE,null);try{if(c&&c.p){S.svKey=c.p;setSurvey(svUnpack(c.p),false);}}catch(e){console.warn('sv cache',e);}}
   if(first&&!S.recs.length){
     const c=LS.get(CACHE_KEY,null);
     try{if(c&&c.p){const P=unpack(c.p);if(P.recs.length){S.dataKey=S.cacheKey=c.p;apply(P);$('#upd').textContent=new Date(c.t).toLocaleString('th-TH',{hour12:false});setLive('warn','กำลังอัปเดตข้อมูลล่าสุด…');hideLoader();}}}catch(e){console.warn('cache',e);}
@@ -873,10 +892,8 @@ async function load(){
     const resp=await (window.__prefetch||getSheet());window.__prefetch=null;
     const P=parse(resp);if(!P.recs.length)throw new Error('ไม่พบข้อมูลในชีต');
     const key=pack(P);live=true;
-    const histChanged=saveDaily(P.recs);
     if(key!==S.cacheKey){S.cacheKey=key;LS.set(CACHE_KEY,{t:Date.now(),p:key});}
     if(key!==S.dataKey){S.dataKey=key;apply(P);}
-    else if(histChanged)renderDaily();
     setLive('ok','เชื่อมต่อ Google Sheets แบบเรียลไทม์');$('#banner').className='banner';
     $('#upd').textContent=new Date().toLocaleTimeString('th-TH',{hour12:false})+' น.';
   }catch(e){
@@ -886,8 +903,57 @@ async function load(){
     showBanner('ไม่สามารถดึงข้อมูลล่าสุดจาก Google Sheets ได้ ('+esc(e.message)+') — กำลังแสดงข้อมูลชุดล่าสุด ระบบจะลองใหม่อัตโนมัติ · ตรวจสอบว่าชีตแชร์แบบ “ทุกคนที่มีลิงก์ → ผู้มีสิทธิ์อ่าน”',false);
   }
   clearTimeout(early);
+  await svJob;
   countdown=CONFIG.REFRESH_MIN*60;loading=false;$('#btnRefresh').classList.remove('spin');
   if(first){first=false;hideLoader();if(S.recs.length)setTimeout(welcome,800);}
+}
+/* =====================================================================
+   บันทึกผลตรวจความพร้อม 9 ด้าน — อ่านเฉพาะส่วนไม้กั้น
+   ===================================================================== */
+const SV_FIELDS={date:/^วันที่/,gate:/ไม้กั้น/,power:/กระแสไฟฟ้า/,note:/^หมายเหตุ/,morning:/ตรวจเช้า/,fixed:/8[:.]30/,dur:/ระยะเวลาดำเนินการ/,at:/เวลาตรวจพบ/};
+function timeTxt(c){if(!c||c.v==null||c.v==='')return '';if(Array.isArray(c.v))return `${c.v[0]}:${String(c.v[1]).padStart(2,'0')}`;
+  const m=String(c.f!=null&&c.f!==''?c.f:c.v).match(/(\d{1,2})[:.](\d{2})/);return m?`${+m[1]}:${m[2]}`:'';}
+/* strict = อ่านจากคอลัมน์ที่ระบุใน CONFIG: หัวคอลัมน์ต้องตรงครบทุกช่อง มิฉะนั้นคืน null เพื่ออ่านทั้งชีตแล้วจับคู่ตามชื่อ */
+function parseSurvey(resp,strict){
+  const H=(resp.table.cols||[]).map(c=>(c.label||'').trim()),rows=(resp.table.rows||[]).map(r=>r.c||[]);
+  const col={};Object.entries(SV_FIELDS).forEach(([k,re])=>col[k]=H.findIndex(h=>re.test(h)));
+  if(col.date<0||col.gate<0)return null;
+  if(strict&&Object.values(col).some(i=>i<0))return null;
+  const has={};Object.keys(col).forEach(k=>has[k]=col[k]>=0);
+  const by={};
+  rows.forEach(c=>{const d=cellDate(c[col.date]);if(!d)return;
+    const n=f=>col[f]>=0&&cellNum(c[col[f]])>0?1:0,gate=n('gate');
+    const o={d,k:dKey(d),gate,power:n('power'),morning:n('morning'),fixed:n('fixed'),
+      dur:col.dur>=0&&c[col.dur]&&c[col.dur].v!=null&&c[col.dur].v!==''?cellNum(c[col.dur]):null,
+      at:gate&&col.at>=0?timeTxt(c[col.at]):'',note:gate&&col.note>=0?cellTxt(c[col.note]).trim().replace(/^-$/,''):''};
+    const q=by[o.k];if(!q||gate>=q.gate)by[o.k]=o;    /* วันที่ซ้ำ: ยึดแถวที่รายงานว่าไม้กั้นมีปัญหา */
+  });
+  const L=Object.values(by).sort((a,b)=>a.d-b.d);L.has=has;return L;
+}
+const svPack=L=>JSON.stringify({h:L.has,r:L.map(x=>[x.k,x.gate,x.power,x.morning,x.fixed,x.dur,x.at,x.note])});
+const svUnpack=s=>{const o=JSON.parse(s),L=o.r.map(([k,gate,power,morning,fixed,dur,at,note])=>({d:new Date(k+'T00:00'),k,gate,power,morning,fixed,dur,at,note}));L.has=o.h;return L;};
+function svStats(L){
+  if(!L||!L.length)return null;
+  const bad=L.filter(r=>r.gate),n=L.length,ok=n-bad.length,lastBad=bad.length?bad[bad.length-1]:null;
+  const mo={};L.forEach(r=>{const k=r.k.slice(0,7);(mo[k]=mo[k]||{k,n:0,bad:0,days:[]}).n++;if(r.gate){mo[k].bad++;mo[k].days.push(r);}});
+  const months=Object.values(mo).sort((a,b)=>a.k<b.k?-1:1).map(m=>({...m,p:r1(pct(m.n-m.bad,m.n)),d:new Date(m.k+'-01T00:00')}));
+  return {L,has:L.has||{},n,ok,bad,avail:r1(pct(ok,n)),lastBad,streak:lastBad?L.filter(r=>r.d>lastBad.d).length:n,
+    first:L[0],last:L[n-1],power:bad.filter(r=>r.power).length,morning:bad.filter(r=>r.morning).length,fixed:bad.filter(r=>r.fixed).length,
+    months,recent:L.slice(-30),today:L[n-1].k===dKey(new Date())};
+}
+function setSurvey(L,draw=true){S.sv=L;S.svs=svStats(L);if(draw)renderSurveyDeps();}
+function renderSurveyDeps(){if(!S.recs.length)return;renderKPI();renderDaily();renderExec();renderTicker();
+  if($('#mask').classList.contains('show')&&!kT&&(cur.type==='sv'||cur.type==='daily'))(cur.type==='sv'?svPopup:dailyPopup)();pauseIfReduced();}
+async function loadSurvey(){
+  try{
+    let resp=await (window.__svPrefetch||getSurvey());window.__svPrefetch=null;
+    let L=parseSurvey(resp,!!resp.__strict);
+    if(!L&&resp.__strict){resp=await fetchSheet('*',CONFIG.SURVEY);L=parseSurvey(resp,false);}
+    if(!L)throw new Error('ไม่พบคอลัมน์ “วันที่” หรือ “ไม้กั้น” ในบันทึกตรวจ 9 ด้าน');
+    if(!L.length)throw new Error('ยังไม่มีข้อมูลในบันทึกตรวจ 9 ด้าน');
+    const key=svPack(L);S.svErr='';
+    if(key!==S.svKey){S.svKey=key;LS.set(SV_CACHE,{t:Date.now(),p:key});setSurvey(L);}
+  }catch(e){console.warn('survey',e);window.__svPrefetch=null;S.svErr=e.message||'เชื่อมต่อไม่สำเร็จ';if(!S.sv)renderSurveyDeps();}
 }
 function setLive(k,t){$('#dot').className='dot'+(k==='ok'?'':' '+k);$('#live').textContent=t;}
 function showBanner(h,err){$('#bannerTxt').innerHTML=h;$('#banner').className='banner show'+(err?' err':'');}
@@ -904,7 +970,8 @@ function apply(P){
     if(c.type==='bld')bldPopup(c.id);
     else if(c.type==='daily')dailyPopup();
     else if(c.type==='rec'&&c.key){const r=P.recs.find(x=>(x.devId||'')+'|'+x.b+'|'+x.loc===c.key)||P.recs.find(x=>x.devId&&x.devId+'|'===c.key.slice(0,x.devId.length+1));r?recPopup(r.id):closeModal();}
-    else if(c.type==='kpi')kpiPopup(c.id);}
+    else if(c.type==='kpi')kpiPopup(c.id);
+    else if(c.type==='sv')svPopup();}
 }
 const bc=b=>S.bmap[b]||'#98a2b3';
 const sum=(a,k)=>a.reduce((s,r)=>s+(k?r[k]:1),0);
@@ -974,8 +1041,9 @@ function renderKPI(){
     {k:'out',g:'g2',svg:gateSvg('out','#ffd21f'),lb:'ช่องทางออก',v:cntK(L,'out')+cntK(L,'both'),u:'ช่อง',sub:'บันทึกเวลาออกอัตโนมัติ'},
     {k:'kit',g:'g3',svg:camSvg('#ffd21f'),lb:'อุปกรณ์ในระบบ (ชุดมาตรฐาน)',v:kitN(L),u:'ชิ้น',sub:`${KIT.length} รายการต่อช่องทาง · คลิกดูรายละเอียด`}
   ];
-  $('#kpis').innerHTML=K.map(c=>`<div class="kpi ${c.g}" data-k="${c.k}" tabindex="0">${c.svg?`<span class="ic svg">${c.svg}</span>`:`<i class="bi ${c.ic} ic"></i>`}<div class="lb">${c.lb}</div><div class="val" data-v="${c.v}">0<small>${c.u}</small></div><div class="sub">${esc(c.sub)}</div></div>`).join('');
-  $$('.kpi .val').forEach(el=>countUp(el,+el.dataset.v));
+  if(S.svs)K.push({k:'sv',g:'g8',ic:'bi-clipboard2-pulse-fill',lb:'ความพร้อมไม้กั้น (ผลตรวจ 9 ด้าน)',txt:fp(S.svs.avail),u:'',sub:`ไม่พบปัญหาต่อเนื่อง ${fmt(S.svs.streak)} วันตรวจ`});
+  $('#kpis').innerHTML=K.map(c=>`<div class="kpi ${c.g}" data-k="${c.k}" tabindex="0">${c.svg?`<span class="ic svg">${c.svg}</span>`:`<i class="bi ${c.ic} ic"></i>`}<div class="lb">${c.lb}</div><div class="val"${c.txt!=null?'':` data-v="${c.v}"`}>${c.txt!=null?c.txt:'0'}<small>${c.u}</small></div><div class="sub">${esc(c.sub)}</div></div>`).join('');
+  $$('.kpi .val[data-v]').forEach(el=>countUp(el,+el.dataset.v));
   $$('.kpi').forEach(el=>el.onclick=()=>kpiPopup(el.dataset.k));
 }
 const sceneMini=()=>rfidSvg('#ffd21f');
@@ -1151,41 +1219,38 @@ function readiness(R=S.recs){
   const lv=p>=CONFIG.READY_TARGET?{c:'#0fa968',t:'พร้อมให้บริการเต็มรูปแบบ',s:'ok'}:p>=80?{c:'#e08a00',t:'พร้อมให้บริการบางส่วน',s:'warn'}:{c:'#e5383b',t:'ต้องเร่งแก้ไข',s:'bad'};
   return {total,ok,bad,na,p,chkT,lv};
 }
-function saveDaily(recs){
-  const x=readiness(recs),H=LS.get(DAILY_KEY,{}),k=dKey(new Date()),v={t:x.total,ok:x.ok,bad:x.bad},o=H[k];
-  if(o&&o.t===v.t&&o.ok===v.ok&&o.bad===v.bad)return false;
-  H[k]=v;const ks=Object.keys(H).sort();ks.slice(0,Math.max(0,ks.length-60)).forEach(d=>delete H[d]);LS.set(DAILY_KEY,H);return true;
-}
-/* กราฟความพร้อมรายวัน: แสดง 7 วันล่าสุดเสมอ (วันที่ไม่มีบันทึกแสดงเป็นแท่งว่าง) สีแท่งตามเกณฑ์เดียวกับรายงาน */
+/* กราฟความพร้อมไม้กั้นรายเดือน (จากบันทึกตรวจ 9 ด้าน) = วันตรวจที่ไม้กั้นไม่มีปัญหา ÷ วันตรวจทั้งหมดของเดือน · สีตามเกณฑ์เดียวกับรายงาน */
 const rdColor=p=>p>=CONFIG.READY_TARGET?'#12b76a':p>=80?'#f5a524':'#f04438';
 const trendPlug={id:'trend',afterDatasetsDraw(ch){
   const{ctx,chartArea:a,scales:{x,y}}=ch,T=CONFIG.READY_TARGET,ty=y.getPixelForValue(T),d=ch.$td||[];ctx.save();
   /* เส้นเป้าหมาย */
   ctx.strokeStyle='#f04438';ctx.lineWidth=1.5;ctx.setLineDash([6,4]);ctx.beginPath();ctx.moveTo(a.left,ty);ctx.lineTo(a.right,ty);ctx.stroke();ctx.setLineDash([]);
   /* ค่าบนแท่ง / วันที่ไม่มีข้อมูล */
-  ch.getDatasetMeta(1).data.forEach((b,i)=>{const v=d[i];ctx.textAlign='center';
+  ch.getDatasetMeta(ch.data.datasets.length-1).data.forEach((b,i)=>{const v=d[i];ctx.textAlign='center';
     if(v==null){ctx.fillStyle='#a3abc2';ctx.font="400 10.5px Prompt";ctx.fillText('ไม่มีข้อมูล',b.x,a.bottom-8);return;}
     let ly=y.getPixelForValue(v)-6;if(ly>ty-3&&ly<ty+15)ly=ty-5;   /* ไม่ให้ตัวเลขทับเส้นเป้าหมาย */
     ctx.fillStyle=rdColor(v);ctx.font="700 12.5px Prompt";ctx.fillText(fp(v),b.x,ly);});
   ctx.restore();}};
+const svRange=s=>`${thDate(s.first.d)} – ${thDate(s.last.d)}`;
+const svLastTxt=s=>`${s.today?'วันนี้':thDate(s.last.d)}: ไม้กั้น${s.last.gate?'มีปัญหา':'ปกติ'}`;
 function renderTrend(){
-  const H=LS.get(DAILY_KEY,{}),days=[],t0=today0();
-  for(let i=6;i>=0;i--){const d=new Date(t0);d.setDate(d.getDate()-i);days.push(d);}
-  const keys=days.map(dKey),vals=keys.map(k=>H[k]&&H[k].t?r1(pct(H[k].ok,H[k].t)):null);
-  const has=vals.filter(v=>v!=null),pass=has.filter(v=>v>=CONFIG.READY_TARGET).length,avg=has.length?r1(has.reduce((a,b)=>a+b,0)/has.length):null,tv=vals[6];
-  $$('.tlg .tgt').forEach(e=>e.textContent=CONFIG.READY_TARGET);
-  $('#trendSum').innerHTML=has.length?`<span>วันนี้ <b style="color:${tv==null?'#98a2b3':rdColor(tv)}">${tv==null?'–':fp(tv)}</b></span><span>เฉลี่ย <b>${fp(avg)}</b> (${has.length} วันที่มีบันทึก)</span><span>ผ่านเป้า <b>${pass}/${has.length}</b> วัน</span>`
-    :'<span>ยังไม่มีบันทึกในช่วง 7 วัน</span>';
-  const labels=days.map((d,i)=>[i===6?'วันนี้':d.toLocaleDateString('th-TH',{weekday:'short'}),d.toLocaleDateString('th-TH',{day:'numeric',month:'short'})]);
-  mk('cDaily',{type:'bar',$td:vals,data:{labels,datasets:[
-      {label:'ไม่มีข้อมูล',data:vals.map(v=>v==null?100:null),backgroundColor:'#f3f5f9',borderColor:'#d5dbe7',borderWidth:1,borderDash:[4,3],borderRadius:6,maxBarThickness:46,grouped:false},
-      {label:'ความพร้อม',data:vals,backgroundColor:vals.map(v=>v==null?'transparent':rdColor(v)),borderRadius:6,maxBarThickness:46,grouped:false}]},
+  const s=S.svs;$$('.tlg .tgt').forEach(e=>e.textContent=CONFIG.READY_TARGET);
+  if(!s){$('#trendWrap').style.display='none';$('#trendSum').innerHTML='';
+    $('#trendMsg').innerHTML=`<div class="empty" style="padding:34px 10px"><i class="bi ${S.svErr?'bi-cloud-slash':'bi-hourglass-split'}"></i>${S.svErr?'เชื่อมต่อบันทึกตรวจความพร้อม 9 ด้านไม่สำเร็จ ('+esc(S.svErr)+')<br><small>ระบบจะลองใหม่อัตโนมัติในรอบรีเฟรชถัดไป</small>':'กำลังโหลดบันทึกตรวจความพร้อม 9 ด้าน…'}</div>`;return;}
+  $('#trendMsg').innerHTML='';$('#trendWrap').style.display='';
+  $('#trendSum').innerHTML=`<span>ความพร้อม <b style="color:${rdColor(s.avail)}">${fp(s.avail)}</b> (${fmt(s.ok)}/${fmt(s.n)} วันตรวจ)</span><span>ไม่พบปัญหาต่อเนื่อง <b>${fmt(s.streak)}</b> วันตรวจ</span><span>ตรวจล่าสุด <b style="color:${s.last.gate?'#d12c20':'#0b8f52'}">${esc(svLastTxt(s))}</b></span>`;
+  const M=s.months.slice(-12),vals=M.map(m=>m.p);
+  mk('cDaily',{type:'bar',$td:vals,data:{labels:M.map(m=>[m.d.toLocaleDateString('th-TH',{month:'short'}),`${m.n} วัน`]),datasets:[
+      {label:'ความพร้อมไม้กั้น',data:vals,backgroundColor:vals.map(rdColor),borderRadius:6,maxBarThickness:40}]},
     plugins:[trendPlug],
-    options:{maintainAspectRatio:false,animation:{duration:400},layout:{padding:{top:22}},
-      plugins:{legend:{display:false},tooltip:{filter:c=>c.datasetIndex===1&&c.raw!=null,callbacks:{title:c=>days[c[0].dataIndex].toLocaleDateString('th-TH',{weekday:'long',day:'numeric',month:'long',year:'numeric'}),
-        label:c=>{const h=H[keys[c.dataIndex]];return [` ความพร้อม ${fp(c.raw)} (${c.raw>=CONFIG.READY_TARGET?'ผ่านเป้า':'ต่ำกว่าเป้า'})`,` ปกติ ${fmt(h.ok)} จาก ${fmt(h.t)} ช่องทาง · ชำรุด/รอซ่อม ${fmt(h.bad||0)}`];}}}},
-      scales:{x:{grid:{display:false},ticks:{font:c=>({weight:c.index===6?'700':'400'}),color:c=>c.index===6?'#16203a':'#5b6487'}},
-        y:{...grid,min:0,max:100,ticks:{stepSize:20,callback:v=>v+'%'}}}}});
+    options:{maintainAspectRatio:false,animation:{duration:400},layout:{padding:{top:22}},onClick:()=>svPopup(),
+      plugins:{legend:{display:false},tooltip:{callbacks:{title:c=>M[c[0].dataIndex].d.toLocaleDateString('th-TH',{month:'long',year:'numeric'}),
+        label:c=>{const m=M[c.dataIndex];return [` ความพร้อมไม้กั้น ${fp(m.p)} (${m.p>=CONFIG.READY_TARGET?'ผ่านเป้า':'ต่ำกว่าเป้า'})`,` ตรวจ ${fmt(m.n)} วัน · ไม้กั้นมีปัญหา ${fmt(m.bad)} วัน`].concat(m.days.length?[` วันที่พบปัญหา: ${m.days.map(r=>r.d.getDate()).join(', ')}`]:[]);}}}},
+      scales:{x:{grid:{display:false},ticks:{font:{size:11}}},y:{...grid,min:0,max:100,ticks:{stepSize:20,callback:v=>v+'%'}}}}});
+  const R=s.recent;
+  $('#s30r').textContent=R.length?`${thDate(R[0].d,{day:'numeric',month:'short'})} – ${thDate(R[R.length-1].d,{day:'numeric',month:'short',year:'numeric'})}`:'';
+  $('#s30').innerHTML=Array.from({length:30-R.length},()=>'<i class="e"></i>').join('')+R.map(r=>`<i class="${r.gate?'b':''} ${r.k===dKey(new Date())?'t':''}" title="${esc(thDate(r.d,{weekday:'short',day:'numeric',month:'short',year:'numeric'}))}: ไม้กั้น${r.gate?'มีปัญหา'+(r.note?' — '+esc(r.note):''):'ปกติ'}"></i>`).join('');
+  $$('#s30 i:not(.e)').forEach(e=>e.onclick=()=>svPopup());
 }
 function renderDaily(){
   if(!S.recs.length)return;
@@ -1196,6 +1261,7 @@ function renderDaily(){
     <small><i class="bi bi-check-circle-fill"></i> พร้อมใช้งาน ${fmt(x.ok)} จาก ${fmt(x.total)} ช่องทาง</small>
     <small><i class="bi bi-exclamation-octagon-fill"></i> ชำรุด/รอซ่อม ${fmt(x.bad)} ช่องทาง${x.na?` · ไม่ระบุ ${fmt(x.na)}`:''}</small>
     ${x.chkT==null?'':`<small><i class="bi bi-clipboard2-check-fill"></i> ตรวจแล้ววันนี้ ${fmt(x.chkT)} จาก ${fmt(x.total)} ช่องทาง</small>`}
+    ${S.svs?`<small><i class="bi bi-clipboard2-pulse-fill"></i> ผลตรวจ 9 ด้าน ${esc(svLastTxt(S.svs))}${S.svs.last.gate?' ⚠':' ✓'}</small>`:''}
     <span class="tg">เป้าหมาย ≥ ${CONFIG.READY_TARGET}% ${x.p>=CONFIG.READY_TARGET?'· ผ่าน ✓':'· ยังไม่ผ่าน'}</span></div></div>`;
   const act=S.blds.filter(b=>S.recs.some(r=>r.b===b&&r.n>0));
   $('#rtab').innerHTML=act.map(b=>{const R=recsOf(b),n=sum(R,'n'),ok=sum(R.filter(r=>r.stc==='ok'),'n'),bad=sum(R.filter(isBad),'n'),p=r1(pct(ok,n)),c=p>=CONFIG.READY_TARGET?'#12b76a':p>=80?'#f5a524':'#f04438';
@@ -1227,7 +1293,8 @@ function reportHtml(){
     <h3>3. รายการตรวจความพร้อมประจำวัน (ทำเครื่องหมาย ✓ เมื่อผ่าน)</h3><table><thead><tr><th>ช่องทาง</th>${CHECK_SHORT.map(c=>`<th style="text-align:center">${esc(c)}</th>`).join('')}<th>ผู้ตรวจ</th></tr></thead><tbody>
     ${S.recs.map(r=>`<tr><td>${esc(r.devId||('#'+(r.id+1)))} · ${esc(tLbl(r.kind))}</td>${CHECK_SHORT.map(()=>'<td style="text-align:center"><span class="ck"></span></td>').join('')}<td></td></tr>`).join('')}</tbody></table>
     <p style="font-size:12px;color:#555">${CHECKLIST.map((c,i)=>`${i+1}) ${esc(c)}`).join(' · ')}</p>
-    <h3>4. ประเด็นที่ต้องดำเนินการ</h3>${bad.length?`<ol style="padding-left:20px">${bad.map(r=>`<li>${esc(bName(r.b))} — ${esc(r.loc)} (${esc(laneName(r))}) สถานะ: ${esc(r.status)}${r.note?' · '+esc(r.note):''} → แจ้งซ่อมและติดตามผล</li>`).join('')}</ol>`:'<p>ไม่มีช่องทางชำรุดหรือรอซ่อม ทุกช่องทางพร้อมให้บริการรถเข้า-ออก</p>'}
+    ${S.svs?svReportHtml():''}
+    <h3>${S.svs?5:4}. ประเด็นที่ต้องดำเนินการ</h3>${bad.length?`<ol style="padding-left:20px">${bad.map(r=>`<li>${esc(bName(r.b))} — ${esc(r.loc)} (${esc(laneName(r))}) สถานะ: ${esc(r.status)}${r.note?' · '+esc(r.note):''} → แจ้งซ่อมและติดตามผล</li>`).join('')}</ol>`:'<p>ไม่มีช่องทางชำรุดหรือรอซ่อม ทุกช่องทางพร้อมให้บริการรถเข้า-ออก</p>'}
     <div class="sig"><div><span></span>(${esc(CONFIG.CONTACT.name)})<br>${esc(CONFIG.CONTACT.position)} · ผู้ตรวจสอบ/รายงาน</div><div><span></span>(.................................................)<br>ผู้บริหาร · ผู้รับรายงาน</div></div>
     <p style="font-size:11.5px;color:#666;margin-top:18px">เอกสารนี้สร้างอัตโนมัติจาก LPR & RFID Dashboard · แสดงเฉพาะข้อมูลระดับ 1 (จุดติดตั้งและรายการอุปกรณ์) ไม่มีหมายเลขทะเบียนรถหรือข้อมูลส่วนบุคคล</p></div>`;
 }
@@ -1255,6 +1322,7 @@ function renderTicker(){
     `ช่องทางพร้อมใช้งาน <b>${fmt(ok)}</b> จาก ${fmt(all)} (${fp(pct(ok,all))})`,
     kindsIn().map(k=>`${TYPES[k].t} <b>${fmt(cntK(R,k))}</b>`).join(' · '),
     `อุปกรณ์ในระบบตามชุดมาตรฐาน <b>${fmt(kitN(R))}</b> ชิ้น (กล้อง LPR · RFID · ไม้กั้น · ลูป · ชุดควบคุม)`,
+    S.svs?`ผลตรวจ 9 ด้าน: ไม้กั้นพร้อมใช้งาน <b>${fp(S.svs.avail)}</b> ของวันตรวจ · ไม่พบปัญหาต่อเนื่อง <b>${fmt(S.svs.streak)}</b> วันตรวจ`:'',
     lastK?`ติดตั้งล่าสุดเมื่อ <b>${thDate(new Date(lastK+'T00:00'),{day:'numeric',month:'long',year:'numeric'})}</b>`:'',
     empty.length?`อาคารที่ยังไม่มีระบบ: ${empty.map(b=>esc(b)+(noteOf(b)?' ('+esc(noteOf(b))+')':'')).join(', ')}`:'',
     `ลงทะเบียนบัตร RFID / แจ้งปัญหาไม้กั้น ติดต่อ ${esc(CONFIG.CONTACT.name)} โทร <b>${esc(CONFIG.CONTACT.tel)}</b>`,
@@ -1389,6 +1457,25 @@ function navBld(d){let i=S.blds.indexOf(cur.id);i=(i+d+S.blds.length)%S.blds.len
 
 function listPopup(title,sub,R,color,icon){
   modal({icon,color,title,sub,body:R.length?`<div class="mlist">${R.map(r=>itemRow(r)).join('')}</div>`:'<div class="empty"><i class="bi bi-check2-circle"></i>ไม่มีรายการ</div>',foot:'<span class="muted">คลิกรายการเพื่อดูรายละเอียด</span>'});bindItems();}
+function svMonthTable(s){return `<table class="svt"><thead><tr><th>เดือน</th><th>วันตรวจ</th><th>ไม้กั้นมีปัญหา</th><th>วันที่พบ</th><th>ความพร้อม</th></tr></thead><tbody>${s.months.map(m=>`<tr><td>${m.d.toLocaleDateString('th-TH',{month:'long',year:'numeric'})}</td><td>${fmt(m.n)}</td><td>${fmt(m.bad)}</td><td>${m.days.map(r=>r.d.getDate()).join(', ')||'-'}</td><td><b style="color:${rdColor(m.p)}">${fp(m.p)}</b></td></tr>`).join('')}
+  <tr><td><b>รวม</b></td><td><b>${fmt(s.n)}</b></td><td><b>${fmt(s.bad.length)}</b></td><td></td><td><b style="color:${rdColor(s.avail)}">${fp(s.avail)}</b></td></tr></tbody></table>`;}
+function svBadTable(s){return s.bad.length?`<table class="svt"><thead><tr><th>วันที่</th><th>เวลาตรวจพบ</th>${s.has.power?'<th>ระบบไฟฟ้า</th>':''}${s.has.morning?'<th>พบจากตรวจเช้า</th>':''}${s.has.fixed?'<th>เสร็จก่อน 08:30</th>':''}${s.has.dur?'<th>ระยะเวลาดำเนินการ</th>':''}<th>หมายเหตุ</th></tr></thead><tbody>${[...s.bad].reverse().map(r=>`<tr><td style="white-space:nowrap">${thDate(r.d)}</td><td>${r.at?esc(r.at)+' น.':'-'}</td>${s.has.power?`<td>${r.power?'มีปัญหา':'ปกติ'}</td>`:''}${s.has.morning?`<td>${r.morning?'✓':'-'}</td>`:''}${s.has.fixed?`<td>${r.fixed?'✓':'✗'}</td>`:''}${s.has.dur?`<td>${r.dur!=null?fmt(r.dur)+' นาที':'-'}</td>`:''}<td>${esc(r.note)||'-'}</td></tr>`).join('')}</tbody></table>`:'<p>ไม่พบวันที่ไม้กั้นมีปัญหาในช่วงข้อมูล</p>';}
+function svReportHtml(){const s=S.svs;return `<h3>4. ผลการตรวจไม้กั้นจาก${esc(CONFIG.SURVEY.NAME)}</h3>
+    <p>ผลตรวจล่าสุด ${esc(svLastTxt(s))} · ช่วงข้อมูล ${svRange(s)} ตรวจ ${fmt(s.n)} วัน · ไม้กั้นพร้อมใช้งาน <b>${fp(s.avail)}</b> ของวันตรวจ (เป้าหมาย ≥ ${CONFIG.READY_TARGET}% — ${s.avail>=CONFIG.READY_TARGET?'ผ่านเกณฑ์':'ไม่ผ่านเกณฑ์'}) · ไม่พบปัญหาต่อเนื่อง ${fmt(s.streak)} วันตรวจ${s.bad.length&&s.has.power?` · วันที่ไม้กั้นมีปัญหาตรงกับวันที่ระบบไฟฟ้ามีปัญหา ${fmt(s.power)}/${fmt(s.bad.length)} วัน`:''}</p>
+    ${svMonthTable(s)}<p style="margin-top:8px"><b>วันที่ไม้กั้นมีปัญหา</b></p>${svBadTable(s)}
+    <p style="font-size:11.5px;color:#666">หมายเหตุ: ความพร้อมรายเดือน = วันตรวจที่ไม้กั้นไม่มีปัญหา ÷ วันตรวจทั้งหมดในเดือน · เวลาตรวจพบ ระยะเวลาดำเนินการ และหมายเหตุ เป็นข้อมูลของเหตุในวันนั้นตามบันทึกตรวจ 9 ด้าน</p>`;}
+function svPopup(){
+  const s=S.svs;if(!s)return;cur={type:'sv',id:null};
+  modal({icon:'<i class="bi bi-clipboard2-pulse-fill"></i>',color:gradOf('#0e7490'),title:'ผลตรวจไม้กั้นเปิด/ปิด — บันทึกตรวจความพร้อม 9 ด้าน',sub:`ช่วงข้อมูล ${svRange(s)} · ตรวจ ${fmt(s.n)} วัน · ผลตรวจล่าสุด ${esc(svLastTxt(s))}`,
+    body:`<div class="mgrid" style="margin-bottom:12px">
+      <div class="fld big"><div class="k">ความพร้อมไม้กั้น</div><div class="v" style="color:${rdColor(s.avail)}">${fp(s.avail)}</div></div>
+      <div class="fld big"><div class="k">วันที่ไม้กั้นมีปัญหา</div><div class="v" style="color:${s.bad.length?'#d12c20':'#0b8f52'}">${fmt(s.bad.length)} <small>จาก ${fmt(s.n)} วัน</small></div></div>
+      <div class="fld big"><div class="k">ไม่พบปัญหาต่อเนื่อง</div><div class="v">${fmt(s.streak)} <small>วันตรวจ</small></div></div>
+      ${s.bad.length&&s.has.power?`<div class="fld big"><div class="k">ตรงกับวันที่ไฟฟ้ามีปัญหา</div><div class="v">${fmt(s.power)}/${fmt(s.bad.length)} <small>วัน</small></div></div>`:''}</div>
+      <div class="sec" style="margin-top:0"><i class="bi bi-calendar3"></i>สรุปรายเดือน</div><div class="tw" style="max-height:none">${svMonthTable(s)}</div>
+      <div class="sec"><i class="bi bi-exclamation-octagon"></i>วันที่ไม้กั้นมีปัญหา (ล่าสุดก่อน)</div><div class="tw" style="max-height:none">${svBadTable(s)}</div>`,
+    foot:'<span class="muted">ความพร้อม = วันตรวจที่ไม้กั้นไม่มีปัญหา ÷ วันตรวจทั้งหมด · อัปเดตอัตโนมัติจาก Google Sheets</span>'});
+}
 function kitPopup(){
   const L=S.list,n=sum(L,'n');cur={type:'kpi',id:'kit'};
   modal({icon:staticSvg(camSvg('#ffd21f')),color:gradOf('#ff8a1f'),title:'อุปกรณ์ในระบบ (ชุดมาตรฐานต่อช่องทาง)',sub:`${fmt(n)} ช่องทาง × ${KIT.length} รายการ = ${fmt(n*KIT.length)} ชิ้น`,
@@ -1404,6 +1491,7 @@ function kpiPopup(k){
       foot:'<span class="muted">คลิกอาคารเพื่อดูรายละเอียด</span>'});
     $$('#mBody .it[data-b]').forEach(el=>el.onclick=()=>bldPopup(el.dataset.b));return;}
   if(k==='kit')return kitPopup();
+  if(k==='sv')return svPopup();
   if(k==='ok')return listPopup('ช่องทางพร้อมใช้งาน','สถานะปกติ',L.filter(r=>r.stc==='ok'),gradOf('#12b76a'),'<i class="bi bi-check-circle-fill"></i>');
   if(k==='bad')return listPopup('ช่องทางชำรุด / รอซ่อม','ควรแจ้งซ่อมและติดตาม',L.filter(isBad),gradOf('#e5383b'),'<i class="bi bi-exclamation-octagon-fill"></i>');
   if(k==='in')return listPopup('ช่องทางเข้า',TYPES.in.d,L.filter(r=>r.kind==='in'||r.kind==='both'),gradOf(TYPES.in.c),staticSvg(gateSvg('in','#ffd21f')));
@@ -1436,7 +1524,8 @@ function renderExec(){
     return `<div class="gauge"><svg viewBox="0 0 84 84"><circle cx="42" cy="42" r="34" fill="none" stroke="#eef1f7" stroke-width="9"/><circle cx="42" cy="42" r="34" fill="none" stroke="${c}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${C*p/100} ${C}" transform="rotate(-90 42 42)"/><text x="42" y="47" text-anchor="middle" font-family="Prompt" font-weight="700" font-size="${p%1?14:17}" fill="#16203a">${fp(p)}</text></svg><div><b><i class="bi ${ic}"></i> ${lb}</b><span class="gt" style="background:${c}1f;color:${c}">${t}</span><small>${sub}</small></div></div>`;};
   $('#gauges').innerHTML=g(gB,'ความครอบคลุมอาคาร',`มีระบบอ่านป้าย/RFID ${act.length} จาก ${per.length} อาคาร`,'bi-buildings')
     +g(gS,'ความพร้อมใช้งานช่องทาง',`สถานะปกติ ${ok} จาก ${total} ช่องทาง · เป้าหมาย ≥ ${CONFIG.READY_TARGET}%`,'bi-activity',[CONFIG.READY_TARGET,80,'ต้องเร่งแก้ไข'])
-    +(hasChk()?g(total?chkToday/total:0,'ตรวจสอบประจำวัน',`ตรวจแล้ววันนี้ ${chkToday} จาก ${total} ช่องทาง`,'bi-calendar2-check',[100,50,'ค้างตรวจมาก'])
+    +(S.svs?g(S.svs.ok/S.svs.n,'ความพร้อมไม้กั้น (ผลตรวจ 9 ด้าน)',`ไม่มีปัญหา ${fmt(S.svs.ok)} จาก ${fmt(S.svs.n)} วันตรวจ · ${svRange(S.svs)}`,'bi-clipboard2-pulse',[CONFIG.READY_TARGET,80,'ต้องเร่งแก้ไข'])
+     :hasChk()?g(total?chkToday/total:0,'ตรวจสอบประจำวัน',`ตรวจแล้ววันนี้ ${chkToday} จาก ${total} ช่องทาง`,'bi-calendar2-check',[100,50,'ค้างตรวจมาก'])
       :g(gP,'ความครบคู่ทางเข้า-ออก',`${paired.length} จาก ${sitesArr.length} จุด มีทั้งทางเข้าและทางออก`,'bi-arrow-left-right',[100,50,'ควรเพิ่มคู่']))
     +g(gQ,'ความครบถ้วนของข้อมูล',`${R.length-na.length} จาก ${R.length} แถว มีวันที่ ทิศทาง สถานะ${hasId?' และรหัส':''}ครบ`,'bi-clipboard2-check');
   const I=[];
@@ -1458,12 +1547,26 @@ function renderExec(){
     if(!noId.length&&!dup.length&&!mis.length)I.push({lvl:'good',ic:'bi-upc-scan',t:`รหัสช่องทางครบถ้วนและถูกต้อง ${R.length} แถว`,ev:R.slice(0,24).map(r=>`<b>${esc(r.devId)}</b>`).join(' · ')+(R.length>24?` … และอีก ${fmt(R.length-24)} รายการ`:''),ac:'ติดฉลากรหัสที่ตู้ไม้กั้น/เสากล้อง และใช้รหัสอ้างอิงทุกครั้งเมื่อแจ้งซ่อมหรือตรวจนับครุภัณฑ์',go:()=>{S.sort={k:'devId',dir:1};renderData();$('#dataSec').scrollIntoView({behavior:'smooth'});}});
   }
   if(hasChk()){const od=R.filter(r=>!r.chk||chkAge(r)>0);if(od.length)I.push({lvl:'mid',ic:'bi-calendar2-x',t:`ยังไม่ตรวจสอบวันนี้ ${fmt(sum(od,'n'))} ช่องทาง`,ev:cap(od,r=>`<b>${esc(r.b)}</b> ${esc(r.loc)} — ${esc(chkTxt(r))}`),ac:'ทดสอบกล้องอ่านป้าย เครื่องอ่าน RFID ไม้กั้น และลูป แล้วอัปเดตชีต',go:()=>recPopup(od[0].id)});}
+  if(S.svs){const s=S.svs,lt=s.last;
+    /* เทียบผลตรวจ 9 ด้านของวันนี้กับสถานะในทะเบียนช่องทาง */
+    if(s.today&&lt.gate&&!bad.length)I.push({lvl:'high',ic:'bi-exclamation-diamond-fill',t:'ผลตรวจ 9 ด้านวันนี้พบไม้กั้นมีปัญหา แต่ทะเบียนช่องทางยังเป็น “ปกติ”',ev:`บันทึกวันที่ ${thDate(lt.d)}${lt.at?' เวลาตรวจพบ '+esc(lt.at)+' น.':''}${lt.note?' — '+esc(lt.note):''}`,ac:'ตรวจสอบว่าช่องทางใดมีปัญหา แล้วปรับสถานะ (คอลัมน์ N) และหมายเหตุ (คอลัมน์ Q) ในทะเบียนให้ตรงกัน',go:()=>svPopup()});
+    if(s.today&&!lt.gate&&bad.length)I.push({lvl:'mid',ic:'bi-arrow-left-right',t:'ทะเบียนมีช่องทางชำรุด/รอซ่อม แต่ผลตรวจ 9 ด้านวันนี้ระบุไม้กั้นปกติ',ev:cap(bad,r=>`${esc(r.devId||r.loc)} — ${esc(r.status)}`),ac:'ตรวจสอบว่าแก้ไขเสร็จแล้วหรือไม่ แล้วปรับข้อมูลทั้งสองแหล่งให้ตรงกัน',go:()=>kpiPopup('bad')});
+    I.push({lvl:s.avail>=CONFIG.READY_TARGET?'good':'mid',ic:'bi-clipboard2-pulse-fill',t:`ไม้กั้นพร้อมใช้งาน ${fp(s.avail)} ของวันตรวจ (${fmt(s.ok)}/${fmt(s.n)} วัน)`,
+      ev:`ช่วง ${svRange(s)} · พบปัญหา ${fmt(s.bad.length)} วัน${s.bad.length?' ('+s.bad.map(r=>thDate(r.d,{day:'numeric',month:'short'})).join(', ')+')':''} · ไม่พบปัญหาต่อเนื่อง ${fmt(s.streak)} วันตรวจ${s.lastBad?' นับจาก '+thDate(s.lastBad.d):''}`,
+      ac:s.avail>=CONFIG.READY_TARGET?'ผ่านเป้าหมาย — รักษาการตรวจเช้าทุกวัน และใช้ข้อมูลนี้ยืนยันความพร้อมการให้บริการต่อผู้บริหาร':`ต่ำกว่าเป้าหมาย ${CONFIG.READY_TARGET}% — วิเคราะห์สาเหตุในวันที่พบปัญหาและวางแผนป้องกัน`,go:()=>svPopup()});
+    if(s.bad.length&&s.has.power)I.push({lvl:s.power*2>s.bad.length?'mid':'info',ic:'bi-lightning-charge-fill',t:`${fmt(s.power)} จาก ${fmt(s.bad.length)} วันที่ไม้กั้นมีปัญหา ตรงกับวันที่ระบบกระแสไฟฟ้ามีปัญหา`,
+      ev:cap(s.bad,r=>`${thDate(r.d)} — ${r.power?'ระบบไฟฟ้ามีปัญหาด้วย':'ระบบไฟฟ้าปกติ'}${r.note?' · '+esc(r.note):''}`),
+      ac:s.power*2>s.bad.length?'สาเหตุหลักมาจากไฟฟ้า — พิจารณาติดตั้ง UPS/ไฟสำรองให้ตู้ควบคุมไม้กั้น กล้อง LPR และเครื่องอ่าน RFID และตั้งค่าไม้กั้นให้ยกค้างเมื่อไฟดับ (หากรุ่นรองรับ) เพื่อไม่ให้รถติดค้างที่ช่องทาง':'ตรวจสอบสาเหตุอื่นนอกจากไฟฟ้า เช่น แขนไม้กั้น ลูป หรือชุดควบคุม',go:()=>svPopup()});
+    if(s.bad.length&&(s.has.morning||s.has.fixed))I.push({lvl:s.fixed===s.bad.length?'good':'info',ic:'bi-stopwatch-fill',t:`${s.has.morning?`พบจากการตรวจเช้า ${fmt(s.morning)}/${fmt(s.bad.length)} วัน`:''}${s.has.morning&&s.has.fixed?' · ':''}${s.has.fixed?`แก้ไขเสร็จก่อน 08:30 น. ${fmt(s.fixed)}/${fmt(s.bad.length)} วัน`:''}`,
+      ev:cap(s.bad,r=>`${thDate(r.d)}: ตรวจพบ ${r.at?esc(r.at)+' น.':'–'} · ระยะเวลาดำเนินการ ${r.dur!=null?fmt(r.dur)+' นาที':'–'} · ${r.fixed?'เสร็จก่อน 08:30 น. ✓':'ไม่ทันก่อน 08:30 น.'}`),
+      ac:s.fixed===s.bad.length?'แก้ไขทันก่อนช่วงรถเข้าหนาแน่นทุกครั้ง — คงการตรวจเช้าก่อน 08:30 น. ไว้':'ทบทวนวันที่แก้ไขไม่ทันก่อน 08:30 น. และเตรียมแนวทางเปิดไม้กั้นด้วยมือ/เจ้าหน้าที่ควบคุมระหว่างแก้ไข',go:()=>svPopup()});
+  }
   I.push({lvl:'info',ic:'bi-shield-lock-fill',t:'ข้อมูลทะเบียนรถเป็นข้อมูลส่วนบุคคล (PDPA)',ev:`ทุกช่องทาง (${total}) มีการบันทึกภาพและป้ายทะเบียน · แดชบอร์ดนี้ไม่ดึงข้อมูลดังกล่าว`,ac:'ติดป้ายแจ้ง “พื้นที่นี้มีการบันทึกภาพและอ่านป้ายทะเบียนรถ” ที่ทุกจุด กำหนดระยะเวลาเก็บข้อมูล และจำกัดสิทธิ์ผู้เข้าถึงระบบ',go:()=>$('#privSec').scrollIntoView({behavior:'smooth'})});
   if(!bad.length)I.push({lvl:'good',ic:'bi-patch-check-fill',t:'ทุกช่องทางพร้อมใช้งาน',ev:`ปกติ ${ok} จาก ${total} ช่องทาง`,ac:'ทำความสะอาดเลนส์กล้อง ตรวจแขนไม้กั้น และสำรองฐานข้อมูลสิทธิ์อย่างสม่ำเสมอ',go:()=>kpiPopup('ok')});
   const ord={high:0,mid:1,info:2,good:3};I.sort((a,b)=>ord[a.lvl]-ord[b.lvl]);
   $('#execSum').innerHTML=`<i class="bi bi-quote"></i> ณ ${thDate(today,{day:'numeric',month:'long',year:'numeric'})} คณะวิศวกรรมศาสตร์มีระบบอ่านป้ายทะเบียน & RFID รถยนต์ <b>${fmt(total)} ช่องทาง</b> ใน <b>${uniqLoc(R)} จุดติดตั้ง</b> ครอบคลุม <b>${act.length} จาก ${per.length} อาคาร</b>
     ประกอบด้วย ${kindsIn().map(k=>`${TYPES[k].t} ${fmt(cntK(R,k))}`).join(' · ')} รวมอุปกรณ์ตามชุดมาตรฐาน ${fmt(kitN(R))} ชิ้น ช่องทางพร้อมใช้งาน <b>${fmt(ok)} ช่องทาง (${fp(pct(ok,total))})</b>
-    ${last?`ติดตั้งล่าสุด ${thDate(last)} (ผ่านมา ${fmt(since)} วัน)`:''}${bad.length?`<br><span style="color:#d12c20">ประเด็นเร่งด่วน:</span> ช่องทางชำรุด/รอซ่อม ${sum(bad,'n')} ช่องทาง`:''}`;
+    ${last?`ติดตั้งล่าสุด ${thDate(last)} (ผ่านมา ${fmt(since)} วัน)`:''}${S.svs?`<br>ผลตรวจความพร้อม 9 ด้าน (${svRange(S.svs)}): ไม้กั้นพร้อมใช้งาน <b>${fp(S.svs.avail)} ของวันตรวจ</b> (${fmt(S.svs.ok)}/${fmt(S.svs.n)} วัน) · ไม่พบปัญหาต่อเนื่อง ${fmt(S.svs.streak)} วันตรวจ`:''}${bad.length?`<br><span style="color:#d12c20">ประเด็นเร่งด่วน:</span> ช่องทางชำรุด/รอซ่อม ${sum(bad,'n')} ช่องทาง`:''}`;
   $('#insights').innerHTML=I.map((x,i)=>`<div class="ins" data-i="${i}" style="--lc:${LV[x.lvl][1]};--lb:${LV[x.lvl][2]}"><div class="ih"><span class="ii"><i class="bi ${x.ic}"></i></span><b>${esc(x.t)}</b><span class="lv">${LV[x.lvl][0]}</span></div>
     <div class="ie"><span>หลักฐาน:</span> ${x.ev}</div><div class="ia"><i class="bi bi-lightbulb-fill"></i> <span>ข้อเสนอแนะ:</span> ${esc(x.ac)}</div></div>`).join('');
   $$('#insights .ins').forEach(el=>el.onclick=()=>I[+el.dataset.i].go());
