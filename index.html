@@ -172,6 +172,10 @@ main.wrap{flex:1}
 .rtab td{padding:7px 8px;border-bottom:1px solid #f0f2f8;font-family:'Sarabun','Prompt'}
 .rtab tr{cursor:pointer}.rtab tbody tr:hover{background:#f5f8ff}
 .rbar{display:flex;align-items:center;gap:8px}.rbar i{flex:1;height:7px;border-radius:7px;background:#eef1f7;overflow:hidden;min-width:60px}.rbar i span{display:block;height:100%;border-radius:7px}
+.trend .th{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:6px}.trend .th b{font-size:13.5px;font-weight:600}
+#trendSum{display:flex;gap:6px;flex-wrap:wrap;font-size:12px}#trendSum span{background:#f1f4fa;border-radius:999px;padding:2px 9px;color:#3a4366}#trendSum span b{font-size:12px}
+.tlg{display:flex;gap:4px 12px;flex-wrap:wrap;font-size:11.5px;color:var(--muted);margin-top:6px}.tlg>span{display:inline-flex;align-items:center;gap:5px}.tlg em{font-style:normal}.tlg em b{font-weight:400}
+.tlg i{width:12px;height:10px;border-radius:3px;display:inline-block}.tlg i.dash{height:0;border-top:2px dashed #f04438;border-radius:0;width:16px}
 .sboard{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:10px;margin-top:14px}
 .sb{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-left:5px solid var(--sc);border-radius:12px;padding:8px 12px;background:#fff;cursor:pointer;transition:.15s}
 .sb:hover{background:#f6f8ff;transform:translateY(-2px)}
@@ -476,7 +480,9 @@ footer b{color:var(--ink);font-weight:500} footer a{color:var(--blue);text-decor
     <div class="daily">
       <div id="rdy"></div>
       <div class="rwrap"><table class="rtab"><thead><tr><th>อาคาร</th><th>ช่องทาง</th><th>ปกติ</th><th>ชำรุด/รอซ่อม</th><th style="width:38%">ความพร้อม</th></tr></thead><tbody id="rtab"></tbody></table></div>
-      <div><div style="font-size:13px;font-weight:600;margin-bottom:4px"><i class="bi bi-graph-up" style="color:var(--teal)"></i> แนวโน้มความพร้อมรายวัน <span style="font-weight:400;color:var(--muted);font-size:11.5px">(บันทึกอัตโนมัติทุกครั้งที่เปิดแดชบอร์ด)</span></div><div class="cb" style="height:210px"><canvas id="cDaily"></canvas></div></div>
+      <div class="trend"><div class="th"><b><i class="bi bi-bar-chart-line-fill" style="color:var(--teal)"></i> ความพร้อมรายวัน 7 วันล่าสุด</b><span id="trendSum"></span></div>
+        <div class="cb" style="height:200px"><canvas id="cDaily"></canvas></div>
+        <div class="tlg"><span><i style="background:#12b76a"></i><em>ผ่านเป้าหมาย (≥ <b class="tgt"></b>%)</em></span><span><i style="background:#f5a524"></i>80% – ต่ำกว่าเป้า</span><span><i style="background:#f04438"></i>ต่ำกว่า 80%</span><span><i class="dash"></i><em>เส้นเป้าหมาย <b class="tgt"></b>%</em></span><span><i style="background:#eef1f7;border:1px dashed #c9d0dc"></i>ไม่มีข้อมูล</span></div></div>
     </div>
     <div class="sboard" id="sboard"></div>
   </section>
@@ -989,8 +995,8 @@ const redrawCharts=()=>Object.values(S.charts).forEach(c=>c.update('none'));
 if(document.fonts){document.fonts.ready.then(redrawCharts);document.fonts.addEventListener&&document.fonts.addEventListener('loadingdone',redrawCharts);}
 const grid={grid:{color:'#eef1f7'},border:{display:false},ticks:{precision:0}};
 function mk(id,cfg){if(!chartOK)return;const el=document.getElementById(id);if(!el)return;const old=S.charts[id];
-  if(old&&old.canvas===el&&old.config.type===cfg.type){old.data=cfg.data;old.options=cfg.options;old.$ct=cfg.$ct;old.update();return;}
-  if(old)old.destroy();const ch=new Chart(el,cfg);ch.$ct=cfg.$ct;S.charts[id]=ch;}
+  if(old&&old.canvas===el&&old.config.type===cfg.type){old.data=cfg.data;old.options=cfg.options;old.$ct=cfg.$ct;old.$td=cfg.$td;old.update();return;}
+  if(old)old.destroy();const ch=new Chart(el,cfg);ch.$ct=cfg.$ct;ch.$td=cfg.$td;S.charts[id]=ch;}
 const valLabels={id:'vl',afterDatasetsDraw(ch){const{ctx}=ch;ctx.save();ctx.font="600 12px Prompt";ctx.fillStyle='#16203a';ctx.textAlign='center';
   let last=-1;ch.data.datasets.forEach((d,j)=>{if(ch.isDatasetVisible(j)&&d.type!=='line')last=j;});if(last<0){ctx.restore();return;}
   ch.getDatasetMeta(last).data.forEach((b,i)=>{let t=0,y=b.y;ch.data.datasets.forEach((d,j)=>{if(!ch.isDatasetVisible(j)||d.type==='line')return;const v=+d.data[i]||0;t+=v;const e=ch.getDatasetMeta(j).data[i];if(v>0&&e)y=Math.min(y,e.y);});ctx.fillText(fmt(t),b.x,y-6);});ctx.restore();}};
@@ -1150,6 +1156,37 @@ function saveDaily(recs){
   if(o&&o.t===v.t&&o.ok===v.ok&&o.bad===v.bad)return false;
   H[k]=v;const ks=Object.keys(H).sort();ks.slice(0,Math.max(0,ks.length-60)).forEach(d=>delete H[d]);LS.set(DAILY_KEY,H);return true;
 }
+/* กราฟความพร้อมรายวัน: แสดง 7 วันล่าสุดเสมอ (วันที่ไม่มีบันทึกแสดงเป็นแท่งว่าง) สีแท่งตามเกณฑ์เดียวกับรายงาน */
+const rdColor=p=>p>=CONFIG.READY_TARGET?'#12b76a':p>=80?'#f5a524':'#f04438';
+const trendPlug={id:'trend',afterDatasetsDraw(ch){
+  const{ctx,chartArea:a,scales:{x,y}}=ch,T=CONFIG.READY_TARGET,ty=y.getPixelForValue(T),d=ch.$td||[];ctx.save();
+  /* เส้นเป้าหมาย */
+  ctx.strokeStyle='#f04438';ctx.lineWidth=1.5;ctx.setLineDash([6,4]);ctx.beginPath();ctx.moveTo(a.left,ty);ctx.lineTo(a.right,ty);ctx.stroke();ctx.setLineDash([]);
+  /* ค่าบนแท่ง / วันที่ไม่มีข้อมูล */
+  ch.getDatasetMeta(1).data.forEach((b,i)=>{const v=d[i];ctx.textAlign='center';
+    if(v==null){ctx.fillStyle='#a3abc2';ctx.font="400 10.5px Prompt";ctx.fillText('ไม่มีข้อมูล',b.x,a.bottom-8);return;}
+    let ly=y.getPixelForValue(v)-6;if(ly>ty-3&&ly<ty+15)ly=ty-5;   /* ไม่ให้ตัวเลขทับเส้นเป้าหมาย */
+    ctx.fillStyle=rdColor(v);ctx.font="700 12.5px Prompt";ctx.fillText(fp(v),b.x,ly);});
+  ctx.restore();}};
+function renderTrend(){
+  const H=LS.get(DAILY_KEY,{}),days=[],t0=today0();
+  for(let i=6;i>=0;i--){const d=new Date(t0);d.setDate(d.getDate()-i);days.push(d);}
+  const keys=days.map(dKey),vals=keys.map(k=>H[k]&&H[k].t?r1(pct(H[k].ok,H[k].t)):null);
+  const has=vals.filter(v=>v!=null),pass=has.filter(v=>v>=CONFIG.READY_TARGET).length,avg=has.length?r1(has.reduce((a,b)=>a+b,0)/has.length):null,tv=vals[6];
+  $$('.tlg .tgt').forEach(e=>e.textContent=CONFIG.READY_TARGET);
+  $('#trendSum').innerHTML=has.length?`<span>วันนี้ <b style="color:${tv==null?'#98a2b3':rdColor(tv)}">${tv==null?'–':fp(tv)}</b></span><span>เฉลี่ย <b>${fp(avg)}</b> (${has.length} วันที่มีบันทึก)</span><span>ผ่านเป้า <b>${pass}/${has.length}</b> วัน</span>`
+    :'<span>ยังไม่มีบันทึกในช่วง 7 วัน</span>';
+  const labels=days.map((d,i)=>[i===6?'วันนี้':d.toLocaleDateString('th-TH',{weekday:'short'}),d.toLocaleDateString('th-TH',{day:'numeric',month:'short'})]);
+  mk('cDaily',{type:'bar',$td:vals,data:{labels,datasets:[
+      {label:'ไม่มีข้อมูล',data:vals.map(v=>v==null?100:null),backgroundColor:'#f3f5f9',borderColor:'#d5dbe7',borderWidth:1,borderDash:[4,3],borderRadius:6,maxBarThickness:46,grouped:false},
+      {label:'ความพร้อม',data:vals,backgroundColor:vals.map(v=>v==null?'transparent':rdColor(v)),borderRadius:6,maxBarThickness:46,grouped:false}]},
+    plugins:[trendPlug],
+    options:{maintainAspectRatio:false,animation:{duration:400},layout:{padding:{top:22}},
+      plugins:{legend:{display:false},tooltip:{filter:c=>c.datasetIndex===1&&c.raw!=null,callbacks:{title:c=>days[c[0].dataIndex].toLocaleDateString('th-TH',{weekday:'long',day:'numeric',month:'long',year:'numeric'}),
+        label:c=>{const h=H[keys[c.dataIndex]];return [` ความพร้อม ${fp(c.raw)} (${c.raw>=CONFIG.READY_TARGET?'ผ่านเป้า':'ต่ำกว่าเป้า'})`,` ปกติ ${fmt(h.ok)} จาก ${fmt(h.t)} ช่องทาง · ชำรุด/รอซ่อม ${fmt(h.bad||0)}`];}}}},
+      scales:{x:{grid:{display:false},ticks:{font:c=>({weight:c.index===6?'700':'400'}),color:c=>c.index===6?'#16203a':'#5b6487'}},
+        y:{...grid,min:0,max:100,ticks:{stepSize:20,callback:v=>v+'%'}}}}});
+}
 function renderDaily(){
   if(!S.recs.length)return;
   const x=readiness(),C=2*Math.PI*52,pp=x.p;
@@ -1165,12 +1202,7 @@ function renderDaily(){
     return `<tr data-b="${esc(b)}"><td>${bchip(b)}</td><td><b>${fmt(n)}</b></td><td style="color:#0b8f52">${fmt(ok)}</td><td style="color:${bad?'#d12c20':'#98a2b3'}">${fmt(bad)}</td><td><div class="rbar"><i><span style="width:${p}%;background:${c}"></span></i><b style="color:${c}">${fp(p)}</b></div></td></tr>`;}).join('')
     +((rest=>rest.length?`<tr><td colspan="5" style="color:var(--muted);font-size:12px;padding-top:10px"><i class="bi bi-info-circle"></i> ${act.length?'อาคารอื่น':'อาคาร'} (${esc(rest.join(', '))}) ยังไม่มีช่องทางในระบบ</td></tr>`:'')(S.blds.filter(b=>!act.includes(b))));
   $$('#rtab tr[data-b]').forEach(el=>el.onclick=()=>bldPopup(el.dataset.b));
-  const H=LS.get(DAILY_KEY,{}),ks=Object.keys(H).sort().slice(-14);
-  if(!ks.length)ks.push(dKey(new Date())),H[ks[0]]={t:x.total,ok:x.ok};
-  mk('cDaily',{type:'line',data:{labels:ks.map(k=>thDate(new Date(k+'T00:00'),{day:'numeric',month:'short'})),datasets:[
-    {label:'ความพร้อม (%)',data:ks.map(k=>r1(pct(H[k].ok,H[k].t))),borderColor:'#12b76a',backgroundColor:'rgba(18,183,106,.12)',fill:true,tension:.3,pointRadius:5,pointBackgroundColor:'#fff',pointBorderWidth:3},
-    {label:'เป้าหมาย',data:ks.map(()=>CONFIG.READY_TARGET),borderColor:'#f04438',borderDash:[5,5],pointRadius:0,borderWidth:1.5,fill:false}]},
-    options:{maintainAspectRatio:false,plugins:{legend:{position:'bottom'}},scales:{x:{grid:{display:false}},y:{...grid,min:0,max:100,ticks:{callback:v=>v+'%'}}}}});
+  renderTrend();
   const ord={bad:0,warn:1,na:2,ok:3},SB=[...S.recs].sort((a,b)=>ord[a.stc]-ord[b.stc]||bldOrder(a.b,b.b));
   const lim=S.sbAll?SB.length:Math.max(24,SB.filter(r=>r.stc!=='ok').length),more=SB.length-lim;
   $('#sboard').innerHTML=SB.slice(0,lim).map(r=>`<div class="sb" data-id="${r.id}" style="--sc:${STATS[r.stc].c}">${icoDev(r.kind,44)}<div style="min-width:0"><b>${r.devId?esc(r.devId)+' · ':''}${esc(laneName(r))}</b><small>${esc(r.b)} · ${esc(r.loc)}</small>${r.note?`<small style="color:#b26e00"><i class="bi bi-chat-left-text"></i> ${esc(r.note)}</small>`:''}${hasChk()?`<small>${esc(chkTxt(r))}</small>`:''}${kitRow(r)}</div><div class="rt">${stPill(r)}</div></div>`).join('')
